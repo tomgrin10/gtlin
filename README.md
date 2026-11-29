@@ -88,12 +88,13 @@ gtlin() {
         return 1
     fi
     
-    # Run gt sr command
-    echo "Running gt sr..."
-    gt sr
+    # Push the branch and open a PR. Uses the built-in `gt submit` command
+    # rather than a user-defined alias, so it works on any Graphite setup.
+    echo "Submitting branch with gt submit..."
+    gt submit --no-edit
     
     if [[ $? -ne 0 ]]; then
-        echo "Warning: gt sr command failed"
+        echo "Warning: gt submit command failed"
         return 1
     fi
     
