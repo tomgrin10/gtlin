@@ -37,14 +37,17 @@ Or manually create `~/gtlin-function.sh` with this content:
 #!/bin/bash
 
 # Function to create a git branch from a Linear issue
-# Usage: gtlin "HER-123-fix-user-authentication"
+# Usage: gtlin "ABC-123-fix-user-authentication"
+#
+# Optional: set GTLIN_ISSUE_PREFIX to your Linear team key (e.g. ABC) to only
+# accept branches for that team. When unset, any Linear issue key is accepted.
 gtlin() {
     local branch_name="$1"
     
     # Validate input
     if [[ -z "$branch_name" ]]; then
         echo "Error: Branch name is required"
-        echo "Usage: gtlin 'HER-xy-name-of-branch'"
+        echo "Usage: gtlin '${GTLIN_ISSUE_PREFIX:-ABC}-123-name-of-branch'"
         return 1
     fi
     
@@ -55,12 +58,25 @@ gtlin() {
         return 1
     fi
     
-    # Extract Linear issue ID from branch name (e.g., HER-123 from HER-123-fix-user-auth)
+    # Build the issue key pattern: the configured team key, or any Linear key
+    local prefix="${GTLIN_ISSUE_PREFIX:-}"
+    local key_pattern
+    if [[ -n "$prefix" ]]; then
+        if [[ ! "$prefix" =~ ^[A-Za-z0-9]+$ ]]; then
+            echo "Error: GTLIN_ISSUE_PREFIX must contain only letters and digits (e.g., ABC)"
+            return 1
+        fi
+        key_pattern="^${prefix}-[0-9]+"
+    else
+        key_pattern="^[A-Z][A-Z0-9]*-[0-9]+"
+    fi
+    
+    # Extract Linear issue ID from branch name (e.g., ABC-123 from ABC-123-fix-user-auth)
     local issue_id
-    issue_id=$(echo "$branch_name" | grep -o "^HER-[0-9]\+")
+    issue_id=$(echo "$branch_name" | grep -oE "$key_pattern")
     
     if [[ -z "$issue_id" ]]; then
-        echo "Error: Branch name must start with HER-xy format (e.g., HER-123-branch-name)"
+        echo "Error: Branch name must start with a Linear issue key (e.g., ${prefix:-ABC}-123-branch-name)"
         return 1
     fi
     
@@ -123,6 +139,12 @@ echo 'source ~/gtlin-function.sh' >> ~/.bashrc
 
 **Replace `your_actual_api_key_here` with your actual Linear API key!**
 
+**Optional: restrict gtlin to one Linear team.** By default gtlin accepts any Linear issue key (`ABC-123`, `ENG-42`, ...). To only accept your team's key, add:
+
+```bash
+export GTLIN_ISSUE_PREFIX=ABC   # your Linear team key
+```
+
 ### 4. Reload Your Shell
 
 Either restart your terminal or run:
@@ -146,11 +168,11 @@ You should see the usage message if everything is set up correctly.
 Once set up, you can create branches from Linear issues like this:
 
 ```bash
-gtlin HER-123-add-user-authentication
+gtlin ABC-123-add-user-authentication
 ```
 
 This will:
-1. Extract the issue ID (HER-123) from the branch name
+1. Extract the issue ID (ABC-123) from the branch name
 2. Fetch the issue title from Linear
 3. Create a new git branch using Graphite with the Linear issue title as the commit message
 4. Push the branch and create a PR
@@ -173,7 +195,7 @@ Install Graphite CLI: `npm install -g @graphite.dev/gt`
 
 ## What gtlin Does
 
-1. **Validates** the branch name format (must start with HER-XXX)
+1. **Validates** the branch name format (must start with a Linear issue key such as ABC-123)
 2. **Extracts** the Linear issue ID from the branch name
 3. **Fetches** the issue title from Linear using the CLI
 4. **Creates** a new git branch using Graphite
